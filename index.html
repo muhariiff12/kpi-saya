@@ -465,11 +465,11 @@ function pgKebijakan() {
     var rows = pg.isi.map(function (m) {
       var e = entriDari(2, m.id), h = hadirDari(m.id), ya = h.filter(function (x) { return x.hadir === 'Ya'; }).length;
       return '<tr class="' + (e.merah ? 'merah' : '') + '"><td><div class="t1">' + esc(m.judul) + '</div><div class="t2">' + esc(m.jenis) + (m.kebijakan === 'Tidak' ? ' | bukan kebijakan' : '') + '</div></td><td>' + tgl(m.tgl_terbit) + '</td><td>' + tgl(m.tgl_sosialisasi) + '</td>' +
-        '<td class="num">' + (h.length ? ya + ' dari ' + h.length + ' hadir' : '<span class="muted">Belum ada daftar hadir</span>') + '</td><td>' + statusBadge(e) + '</td><td>' + bukaLink(m.bukti) + '</td>' +
-        '<td class="act">' + alasanSel(e) + ' <button class="btn sm" data-act="ubahMemo" data-id="' + esc(m.id) + '">Ubah</button> <button class="btn sm danger" data-act="hapus" data-jenis="memo" data-id="' + esc(m.id) + '">Hapus</button></td></tr>';
+        '<td class="num">' + (h.length ? ya + ' dari ' + h.length + ' hadir' : '<span class="muted">Belum ada daftar hadir</span>') + (m.event_id ? '<div class="t2">Presensi: ' + esc(m.event_nama || m.event_id) + (m.sinkron ? ' | ditarik ' + tgl(m.sinkron) : '') + '</div>' : '') + '</td><td>' + statusBadge(e) + '</td><td>' + bukaLink(m.bukti) + '</td>' +
+        '<td class="act">' + alasanSel(e) + (m.event_id ? ' <button class="btn sm" data-act="tarikPresensi" data-id="' + esc(m.id) + '">Tarik presensi</button>' : '') + ' <button class="btn sm" data-act="ubahMemo" data-id="' + esc(m.id) + '">Ubah</button> <button class="btn sm danger" data-act="hapus" data-jenis="memo" data-id="' + esc(m.id) + '">Hapus</button></td></tr>';
     }).join('');
     isi = '<div class="banner"><span>KPI 2: ' + k2.pembilang + ' dari ' + k2.penyebut + ' memo atau peraturan terbit bulan ini sudah tersosialisasi ke semua user terkait (' + pct(k2.realisasi) + ', target ' + pct(k2.target) + '). Tersosialisasi bila semua orang di daftar hadir berstatus Ya. Daftar harus memuat semua user terkait: manajemen, head departemen, dan KCP.</span></div>' +
-      '<div class="card"><div class="card-h"><div class="tabs">' + jenis.map(function (j) { return '<button class="tab' + (f === j[0] ? ' on' : '') + '" data-act="saring" data-k="memo" data-v="' + j[0] + '">' + j[1] + '</button>'; }).join('') + '</div><button class="btn primary" data-act="tambahMemo">' + ikon('plus') + 'Tambah memo atau peraturan</button></div>' +
+      '<div class="card"><div class="card-h"><div class="tabs">' + jenis.map(function (j) { return '<button class="tab' + (f === j[0] ? ' on' : '') + '" data-act="saring" data-k="memo" data-v="' + j[0] + '">' + j[1] + '</button>'; }).join('') + '</div><div class="head-actions">' + (d.data.memo.some(function (m) { return m.event_id; }) ? '<button class="btn" data-act="tarikSemua">Tarik semua dari presensi</button>' : '') + '<button class="btn primary" data-act="tambahMemo">' + ikon('plus') + 'Tambah memo atau peraturan</button></div></div>' +
       (daftar.length ? '<div class="tblwrap"><table class="tbl"><thead><tr><th>Memo atau peraturan</th><th>Terbit</th><th>Sosialisasi</th><th>Daftar hadir</th><th>Status</th><th>Bukti</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' + pg.html
         : tabelKosong(d.data.memo.length ? 'Tidak ada data pada saringan ini' : 'Belum ada memo atau peraturan', d.data.memo.length ? 'Ganti saringan di atas.' : 'Catat memo atau peraturan baru, lalu tempel daftar hadir sosialisasinya.')) + '</div>';
   } else {
@@ -499,18 +499,47 @@ function modalMemo(id) {
     '<div class="grid2"><div class="field"><label for="fJenis">Jenis</label><select class="select" id="fJenis"><option' + (m.jenis !== 'Peraturan' ? ' selected' : '') + '>Memo</option><option' + (m.jenis === 'Peraturan' ? ' selected' : '') + '>Peraturan</option></select></div>' +
     '<div class="field"><label for="fKeb">Dihitung sebagai kebijakan (KPI 3)</label><select class="select" id="fKeb"><option value="Ya"' + (m.kebijakan !== 'Tidak' ? ' selected' : '') + '>Ya</option><option value="Tidak"' + (m.kebijakan === 'Tidak' ? ' selected' : '') + '>Tidak</option></select></div></div>' +
     '<div class="grid2">' + fld('fTerbit', 'Tanggal terbit', m.tgl_terbit, 'date') + fld('fTgl', 'Tanggal sosialisasi', m.tgl_sosialisasi, 'date') + '</div>' +
+    '<div class="field"><label for="fEvent">Tautkan ke event presensi (opsional)</label><select class="select" id="fEvent" data-sel="' + esc(m.event_id) + '"><option value="">Tidak ditautkan (tempel dari Excel)</option>' + (m.event_id ? '<option value="' + esc(m.event_id) + '" selected>' + esc(m.event_nama || m.event_id) + '</option>' : '') + '</select><span class="hint" id="eventInfo">Memuat daftar event presensi...</span></div>' +
     '<div class="field"><label for="fHadir">Daftar hadir sosialisasi (tempel dari Excel: kolom Nama lalu kolom Hadir berisi Ya atau Tidak)</label><textarea class="input" id="fHadir" style="min-height:130px" placeholder="Nama&#9;Hadir&#10;Budi&#9;Ya&#10;Sari&#9;Tidak">' + esc(teksHadir) + '</textarea>' +
     '<div class="rowline"><label class="btn sm" style="cursor:pointer">' + ikon('up') + 'Unggah Excel atau CSV<input type="file" class="hide" accept=".xlsx,.xls,.csv,.txt" data-act="berkasTabel" data-target="fHadir"></label><span class="hint" id="hadirInfo">Isi daftar semua user terkait. Satu kolom nama saja dianggap hadir semua.</span></div></div>' +
     fieldBukti('fBukti', m.bukti, 'Bukti daftar hadir (tautan Drive atau unggah berkas)') +
     '<div class="field"><label for="fAlasan">Alasan keterlambatan' + (e && e.lewat ? ' (wajib, sudah lewat 2 bulan)' : ' (wajib bila lewat 2 bulan)') + '</label><textarea class="input" id="fAlasan" maxlength="1000">' + esc(m.alasan) + '</textarea></div>',
     tombolSimpan('simpanMemo', 'Simpan', 'data-id="' + esc(id || '') + '"'), { lebar: true });
+  muatEventPresensi();
+}
+function aturHadirTertaut() {
+  var sel = $('#fEvent'), ta = $('#fHadir'); if (!sel || !ta) return;
+  var tertaut = sel.value !== '';
+  ta.disabled = tertaut;
+  var info = $('#hadirInfo'); if (info && tertaut) info.textContent = 'Terisi otomatis dari Daftar Peserta event di presensi saat disimpan.';
+}
+function muatEventPresensi() {
+  var sel = $('#fEvent'), info = $('#eventInfo'); if (!sel) return;
+  var pilih = sel.getAttribute('data-sel');
+  sel.addEventListener('change', aturHadirTertaut); aturHadirTertaut();
+  panggil('eventPresensi').then(function (daftar) {
+    if (!$('#fEvent')) return;
+    var ada = {}; $$('#fEvent option').forEach(function (o) { ada[o.value] = o; });
+    daftar.forEach(function (e) {
+      var teks = e.nama + ' (' + tgl(e.tanggalMulai) + ', ' + e.count + ' presensi)';
+      if (ada[e.id]) ada[e.id].textContent = teks; else { var o = document.createElement('option'); o.value = e.id; o.textContent = teks; sel.appendChild(o); }
+    });
+    sel.value = pilih || sel.value; aturHadirTertaut();
+    if (info) info.textContent = daftar.length ? 'Pilih event agar daftar hadir terisi otomatis. User terkait = Daftar Peserta event itu.' : 'Belum ada event di presensi.';
+  }).catch(function (e) { if (info) info.textContent = 'Daftar event tidak bisa dimuat: ' + e.message + ' Anda masih bisa menempel daftar hadir dari Excel.'; });
+}
+function ringkasPresensi(r) {
+  if (r && r.presensiGalat) { toast('Memo tersimpan, tetapi presensi: ' + r.presensiGalat, 'bad'); return; }
+  var p = r && (r.presensi || (r.total !== undefined ? r : null));
+  if (p) toast('Presensi: ' + p.hadir + ' dari ' + p.total + ' hadir' + (p.izin ? ', ' + p.izin + ' izin dihitung tidak hadir' : '') + (p.luarRoster ? ', ' + p.luarRoster + ' hadir tetapi tidak diundang diabaikan' : '') + '.', p.lengkap ? 'ok' : 'ok');
 }
 function simpanMemo(id) {
-  var baris = parseHadir(nilaiId('fHadir'));
-  if (baris.galat) { galatModal(baris.galat); return; }
-  var item = { id: id || undefined, judul: nilaiId('fJudul'), jenis: nilaiId('fJenis'), kebijakan: nilaiId('fKeb'), tgl_terbit: nilaiId('fTerbit'), tgl_sosialisasi: nilaiId('fTgl'), bukti: nilaiId('fBukti'), alasan: nilaiId('fAlasan') };
+  var event = nilaiId('fEvent'), baris = { daftar: null };
+  if (!event) { baris = parseHadir(nilaiId('fHadir')); if (baris.galat) { galatModal(baris.galat); return; } }
+  var opt = $('#fEvent'), namaEvent = event && opt.selectedOptions[0] ? opt.selectedOptions[0].textContent.replace(/ \([^()]*presensi\)$/, '') : '';
+  var item = { id: id || undefined, judul: nilaiId('fJudul'), jenis: nilaiId('fJenis'), kebijakan: nilaiId('fKeb'), tgl_terbit: nilaiId('fTerbit'), tgl_sosialisasi: nilaiId('fTgl'), bukti: nilaiId('fBukti'), alasan: nilaiId('fAlasan'), event_id: event, event_nama: namaEvent };
   sibuk(true);
-  tulis('simpanMemo', { item: item, hadir: baris.daftar }, 'Memo disimpan').then(tutup).catch(function (e) { sibuk(false); galatModal(e.message); });
+  tulis('simpanMemo', { item: item, hadir: baris.daftar }, 'Memo disimpan').then(function (r) { tutup(); ringkasPresensi(r); }).catch(function (e) { sibuk(false); galatModal(e.message); });
 }
 function modalDampak(id) {
   var e = entriDari(3, id); if (!e) return;
@@ -723,6 +752,7 @@ function pgPengaturan() {
     '<div class="head-actions" style="margin-top:14px"><button class="btn primary" data-act="simpanPengaturan">Simpan pengaturan</button></div></div>' +
     '<div class="card"><div class="card-h"><h3>Pengingat email tiap Senin</h3><span class="badge ' + (d.pengingat ? 'ok' : 'warn') + '">' + (d.pengingat ? 'Aktif, Senin 07.00 WIB' : 'Belum dipasang') + '</span></div><p class="muted">Email berisi item macet (merah), daftar pekerjaan terbuka, dan skor bulan berjalan. Dikirim dari server Google, laptop tidak perlu menyala.</p>' +
     '<div class="head-actions" style="margin-top:12px"><button class="btn primary" data-act="pasangPengingat">' + (d.pengingat ? 'Pasang ulang pengingat' : 'Pasang pengingat Senin') + '</button></div></div>' +
+    '<div class="card"><div class="card-h"><h3>Sambungan presensi</h3></div><p class="muted">KPI 2 bisa mengambil daftar hadir dari web presensi. PIN admin presensi disimpan di Apps Script (Setelan proyek > Properti skrip > PRESENSI_PIN), bukan di halaman ini. User terkait diambil dari Daftar Peserta event, jadi isi Daftar Peserta di presensi lebih dulu.</p><div class="head-actions" style="margin-top:12px"><button class="btn" data-act="ujiPresensi">Uji sambungan presensi</button></div></div>' +
     '<div class="card"><div class="card-h"><h3>Ganti PIN</h3><span class="hint">Setelah diganti, semua sesi lain langsung keluar</span></div><div class="grid2">' +
     '<div class="field"><label for="gLama">PIN lama</label><input class="input" id="gLama" type="password" autocomplete="current-password" maxlength="32"></div><div></div>' +
     '<div class="field"><label for="gBaru">PIN baru (minimal 6 karakter)</label><input class="input" id="gBaru" type="password" autocomplete="new-password" maxlength="32"></div>' +
@@ -742,6 +772,9 @@ document.addEventListener('click', function (ev) {
   var A = {
     muatUlang: function () { muat(); },
     mulai: mulai,
+    tarikPresensi: function () { el.disabled = true; toast('Menarik data presensi...'); tulis('tarikPresensi', { memo_id: id }).then(function (r) { ringkasPresensi(r); }).catch(function () { /* pesan sudah tampil */ }); },
+    tarikSemua: function () { el.disabled = true; toast('Menarik data presensi...'); tulis('tarikPresensi', { semua: true }).then(function (r) { toast('Presensi disegarkan untuk ' + r.diproses + ' memo.' + (r.galat.length ? ' Gagal: ' + r.galat.map(function (g) { return g.judul + ' (' + g.msg + ')'; }).join('; ') : ''), r.galat.length ? 'bad' : 'ok'); }).catch(function () { /* pesan sudah tampil */ }); },
+    ujiPresensi: function () { el.disabled = true; panggil('eventPresensi').then(function (l) { el.disabled = false; toast('Presensi tersambung. ' + l.length + ' event terbaca.'); }).catch(function (e) { el.disabled = false; toast(e.message, 'bad'); }); },
     keluar: function () { panggil('keluar').catch(function () { /* sesi sudah habis */ }); keluarLokal('Anda sudah keluar.'); },
     gantiPin: function () {
       if (nilaiId('gLama') === '' || nilaiId('gBaru') === '') { toast('Isi PIN lama dan PIN baru.', 'bad'); return; }
