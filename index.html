@@ -161,6 +161,8 @@ textarea.input{resize:vertical;min-height:84px}
 .modal-f{display:flex;gap:10px;justify-content:flex-end;padding:14px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:620px){.grid2{grid-template-columns:1fr}}
+.frow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,2fr) minmax(0,2fr);gap:8px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+@media(max-width:760px){.frow{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .drow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr) auto;gap:8px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
 @media(max-width:760px){.drow{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rowline{display:flex;gap:8px;align-items:center}
@@ -447,6 +449,26 @@ function blokDampak(list) {
 function bacaDampak() {
   return $$('#dampakList .drow').map(function (r) { var o = {}; $$('[data-f]', r).forEach(function (el) { o[el.getAttribute('data-f')] = el.value; }); return o; });
 }
+var NAMA_FASE = { 1: 'Sosialisasi', 2: 'Knowledge', 3: 'Implementasi' };
+var PETUNJUK_FASE = {
+  1: ['Bukti: absensi sosialisasi', 'mis. Hadir 28 dari 30'],
+  2: ['Sistem: pre dan post test. Lainnya: kuis atau studi kasus', 'mis. Rata-rata pre 55, post 82'],
+  3: ['Sistem: log pakai min. 7x seminggu. Lainnya: cek kepatuhan (Selesai = sudah dicek dan sesuai)', 'mis. 24 dari 30 user min. 7x seminggu']
+};
+function blokFase(id, memo) {
+  var ada = id ? S.d.data.fase.filter(function (f) { return f.parent_id === id; }) : [];
+  var baris = [1, 2, 3].map(function (n) {
+    var f = ada.filter(function (x) { return Number(x.fase) === n; })[0] || {};
+    return '<div class="frow" data-fase="' + n + '"><div><b>Fase ' + n + ' ' + NAMA_FASE[n] + '</b><div class="hint">' + PETUNJUK_FASE[n][0] + (n === 1 && memo ? '. Terisi otomatis dari daftar hadir bila ada' : '') + '</div></div>' +
+      '<div class="field"><label>Status</label><select class="select" data-g="status">' + S.d.statusFase.map(function (o) { return '<option' + ((f.status || 'Belum') === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label>Ringkasan bukti</label><input class="input" data-g="ringkas" value="' + esc(f.ringkas) + '" placeholder="' + PETUNJUK_FASE[n][1] + '" maxlength="300"></div>' +
+      '<div class="field"><label>Tautan bukti (https, opsional)</label><input class="input" data-g="link" value="' + esc(f.link) + '" placeholder="https://..." maxlength="500"></div></div>';
+  }).join('');
+  return '<div class="field"><label>Progres fase (dilihat atasan). Fase 4 Impact otomatis dari indikator di atas</label><div id="faseList" style="display:flex;flex-direction:column;gap:8px">' + baris + '</div></div>';
+}
+function bacaFase() {
+  return $$('#faseList .frow').map(function (r) { var o = { fase: Number(r.getAttribute('data-fase')) }; $$('[data-g]', r).forEach(function (el) { o[el.getAttribute('data-g')] = el.value; }); return o; });
+}
 function fieldBukti(id, nilai, label) {
   return '<div class="field"><label for="' + id + '">' + (label || 'Bukti (tautan Google Drive atau unggah berkas)') + '</label><div class="rowline"><input class="input" id="' + id + '" value="' + esc(nilai) + '" placeholder="https://..." maxlength="500"><label class="btn sm" style="cursor:pointer">' + ikon('up') + 'Unggah<input type="file" class="hide" data-act="unggah" data-target="' + id + '"></label></div><span class="hint" id="' + id + 'Info"></span></div>';
 }
@@ -468,11 +490,11 @@ function modalImprovement(id) {
   var it = id ? S.d.data.improvement.filter(function (x) { return x.id === id; })[0] : null; it = it || {};
   var e = id ? entriDari(1, id) : null;
   wadah(id ? 'Ubah sistem atau kebijakan' : 'Tambah sistem atau kebijakan',
-    '<div class="banner"><span>Isi 4 hal saja: <b>1</b> sistem atau kebijakan apa, <b>2</b> indikator yang dimonitor, <b>3</b> nilai before dan after, <b>4</b> kesimpulan. Hal lain ada di bagian "Opsional" di bawah.</span></div>' +
+    '<div class="banner"><span>Isi nama, indikator dengan before, after, dan kesimpulan (ini Fase 4 Impact), lalu progres Fase 1 sampai 3. Boleh diisi bertahap. Hal lain ada di bagian "Opsional" di bawah.</span></div>' +
     '<div class="grid2">' + fld('fJudul', '1. Nama sistem atau kebijakan', it.judul, 'text', 'maxlength="300" placeholder="mis. Sistem Audit Chat Sales"') +
     '<div class="field"><label for="fKat">Jenis</label><select class="select" id="fKat">' + S.d.kategoriImp.map(function (k) { return '<option' + ((it.kategori || 'Sistem') === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></div></div>' +
     fld('fTgl', 'Tanggal sosialisasi (kosongkan bila belum disosialisasikan; belum dihitung di KPI 1 sebelum diisi)', it.tgl_sosialisasi, 'date') +
-    blokDampak(dampakDari(id || '')) + 
+    blokDampak(dampakDari(id || '')) + blokFase(id, false) +
     '<details' + (e && e.lewat ? ' open' : '') + '><summary class="hint" style="cursor:pointer">Opsional: bukti, alasan keterlambatan, catatan pribadi, progres internal (tidak tampil di Dashboard Impact)</summary><div style="margin-top:10px;display:flex;flex-direction:column;gap:10px">' +
     fieldBukti('fBukti', it.bukti) +
     '<div class="field"><label for="fAlasan">Alasan keterlambatan' + (e && e.lewat ? ' (wajib, sudah lewat 2 bulan)' : ' (wajib bila lewat 2 bulan)') + '</label><textarea class="input" id="fAlasan" maxlength="1000">' + esc(it.alasan) + '</textarea></div>' +
@@ -488,7 +510,7 @@ function simpanImp(id) {
     kategori: nilaiId('fKat'), status_prog: nilaiId('fProg'), progres: nilaiId('fProgres'), kendala: nilaiId('fKendala'), pic: nilaiId('fPic'), tgl_mulai: nilaiId('fMulai'), tgl_target: nilaiId('fTarget'), durasi_cek: nilaiId('fDurasi'), perlu_konfirmasi: (it0() || {}).perlu_konfirmasi };
   function it0() { return S.d.data.improvement.filter(function (x) { return x.id === id; })[0]; }
   sibuk(true);
-  tulis('simpanImprovement', { item: item, dampak: bacaDampak() }, 'Improvement disimpan').then(tutup).catch(function (e) { sibuk(false); galatModal(e.message); });
+  tulis('simpanImprovement', { item: item, dampak: bacaDampak(), fase: bacaFase() }, 'Improvement disimpan').then(tutup).catch(function (e) { sibuk(false); galatModal(e.message); });
 }
 
 // ---- Kebijakan
@@ -585,13 +607,13 @@ function simpanMemo(id) {
 function modalDampak(id) {
   var e = entriDari(3, id); if (!e) return;
   var m = S.d.data.memo.filter(function (x) { return x.id === id; })[0] || {};
-  wadah('Dampak kebijakan', '<div><b>' + esc(e.judul) + '</b><div class="hint">' + esc(e.sub) + ' | tersosialisasi ' + bln(e.bulan) + '</div></div>' + blokDampak(dampakDari(id)) +
+  wadah('Dampak kebijakan', '<div><b>' + esc(e.judul) + '</b><div class="hint">' + esc(e.sub) + ' | tersosialisasi ' + bln(e.bulan) + '</div></div>' + blokDampak(dampakDari(id)) + blokFase(id, true) +
     '<div class="field"><label for="fAlasan">Alasan keterlambatan' + (e.lewat ? ' (wajib, sudah lewat 2 bulan)' : ' (wajib bila lewat 2 bulan)') + '</label><textarea class="input" id="fAlasan" maxlength="1000">' + esc(m.alasan_dampak) + '</textarea></div>',
     tombolSimpan('simpanDampak', 'Simpan', 'data-id="' + esc(id) + '"'), { lebar: true });
 }
 function simpanDampak(id) {
   sibuk(true);
-  panggil('simpanAlasan', { tipe: 'kebijakan', id: id, alasan: nilaiId('fAlasan') }).then(function () { return tulis('simpanDampak', { parent_id: id, dampak: bacaDampak() }, 'Dampak disimpan'); }).then(tutup).catch(function (e) { sibuk(false); galatModal(e.message); });
+  panggil('simpanAlasan', { tipe: 'kebijakan', id: id, alasan: nilaiId('fAlasan') }).then(function () { return tulis('simpanDampak', { parent_id: id, dampak: bacaDampak(), fase: bacaFase() }, 'Dampak disimpan'); }).then(tutup).catch(function (e) { sibuk(false); galatModal(e.message); });
 }
 
 // ---- Rekomendasi
@@ -823,29 +845,37 @@ function badgeKes(k) {
   return '<span class="badge ' + c + '">' + esc(k) + '</span>';
 }
 function badgeDampak(st) { return badgeKes(st === 'Berimpact' ? 'Berimpact' : st === 'Tidak' ? 'Tidak berimpact' : 'Belum disimpulkan'); }
+var URUT_KAT = ['Sistem', 'Kebijakan', 'Bisnis proses', 'Regulasi', 'Lainnya'];
+function badgeFase(f) {
+  if (f.no === 4) return badgeKes(f.ringkas);
+  var c = { 'Selesai': 'ok', 'Berjalan': 'info', 'Ada masalah': 'bad' }[f.status] || '';
+  return '<span class="badge ' + c + '">' + esc(f.status) + '</span>';
+}
+function selFase(f) { return '<td>' + badgeFase(f) + (f.no !== 4 && f.ringkas ? '<div class="t2">' + esc(f.ringkas) + '</div>' : '') + '</td>'; }
+function labelPosisi(it) { return it.posisi === 5 ? 'Semua fase selesai' : 'Sedang di Fase ' + it.posisi + ': ' + it.fase[it.posisi - 1].nama; }
 function pgAtasan(v, pratinjau) {
   var items = v.items, f = S.fa || 'semua';
-  var n = function (k) { return items.filter(function (i) { return i.kesimpulan === k; }).length; };
+  var n = function (k) { return items.filter(function (i) { return i.posisi === k; }).length; };
   var tile = function (judul, nilai, kelas, tab) { return '<button class="kpi" data-act="saringAtasan" data-v="' + tab + '" aria-pressed="' + (f === tab) + '"><div class="nm">' + judul + '</div><div class="val num"' + (kelas ? ' style="color:var(--' + kelas + ')"' : '') + '>' + nilai + '</div></button>'; };
-  var tiles = '<div class="kpis">' + tile('Total sistem dan kebijakan', items.length, '', 'semua') + tile('Berimpact', n('Berimpact'), 'ok', 'Berimpact') + tile('Sebagian berimpact', n('Sebagian berimpact'), 'warn', 'Sebagian berimpact') +
-    tile('Tidak berimpact', n('Tidak berimpact'), 'bad', 'Tidak berimpact') + tile('Belum disimpulkan', n('Belum disimpulkan'), '', 'Belum disimpulkan') + '</div>';
-  var daftar = items.filter(function (i) { return f === 'semua' || i.kesimpulan === f; });
-  var urut = { 'Berimpact': 0, 'Sebagian berimpact': 1, 'Tidak berimpact': 2, 'Belum disimpulkan': 3 };
-  daftar = daftar.slice().sort(function (a, b) { return urut[a.kesimpulan] - urut[b.kesimpulan]; });
-  var kartu = daftar.map(function (it) {
-    var rows = it.dampak.length ? it.dampak.map(function (x) {
-      return '<tr data-act="detailImpact" data-id="' + esc(it.id) + '" style="cursor:pointer" title="Klik untuk detail"><td><div class="t1">' + esc(x.ukuran || '(tanpa nama)') + '</div></td><td class="r">' + (x.before ? esc(x.before) : '<span class="muted">-</span>') + '</td><td class="r">' + (x.after ? esc(x.after) : '<span class="muted">-</span>') + '</td><td>' + esc(x.satuan) + '</td><td class="r">' + perubahan(x) + '</td><td>' + badgeDampak(x.status) + '</td></tr>';
-    }).join('') : '<tr><td colspan="6"><span class="muted">Indikator belum ditentukan</span></td></tr>';
-    return '<div class="card"><div class="card-h"><div><h3>' + esc(it.judul) + '</h3><span class="hint">' + esc(it.kategori) + (it.tgl_sosialisasi ? ' | disosialisasikan ' + tgl(it.tgl_sosialisasi) : ' | belum disosialisasikan') + '</span></div><div style="display:flex;gap:8px;align-items:center">' + badgeKes(it.kesimpulan) + '<button class="btn sm" data-act="detailImpact" data-id="' + esc(it.id) + '">Detail</button></div></div>' +
-      '<div class="tblwrap"><table class="tbl" style="min-width:560px"><thead><tr><th>Indikator yang dimonitor</th><th class="r">Before</th><th class="r">After</th><th>Satuan</th><th class="r">Perubahan</th><th>Kesimpulan</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+  var tiles = '<div class="kpis">' + tile('Total', items.length, '', 'semua') + tile('Di Fase 1 Sosialisasi', n(1), '', 'p1') + tile('Di Fase 2 Knowledge', n(2), '', 'p2') + tile('Di Fase 3 Implementasi', n(3), '', 'p3') + tile('Di Fase 4 Impact', n(4), '', 'p4') + tile('Semua fase selesai', n(5), 'ok', 'p5') + '</div>';
+  var daftar = items.filter(function (i) { return f === 'semua' || ('p' + i.posisi) === f; }).slice().sort(function (a, b) {
+    var ka = URUT_KAT.indexOf(a.kategori), kb = URUT_KAT.indexOf(b.kategori);
+    return (ka < 0 ? 99 : ka) - (kb < 0 ? 99 : kb) || a.judul.localeCompare(b.judul);
+  });
+  var rows = daftar.map(function (it) {
+    return '<tr data-act="detailImpact" data-id="' + esc(it.id) + '" style="cursor:pointer" title="Klik untuk detail"><td>' + esc(it.kategori) + '</td><td><div class="t1">' + esc(it.judul) + '</div><div class="t2">' + labelPosisi(it) + '</div>' + (it.masalah ? '<span class="badge bad">Ada masalah</span>' : '') + '</td>' + it.fase.map(selFase).join('') + '</tr>';
   }).join('');
-  return judulHalaman('Dashboard Impact', pratinjau ? 'Pratinjau persis seperti yang dilihat atasan. Atasan hanya melihat, tidak bisa mengubah. Per ' + tgl(v.hari) + '.' : 'Dampak sistem dan kebijakan per ' + tgl(v.hari) + '. Klik kotak untuk menyaring.') +
-    (items.length ? tiles + (kartu || tabelKosong('Tidak ada data pada saringan ini', 'Klik "Total" untuk melihat semua.')) : tabelKosong('Belum ada data', 'Belum ada sistem atau kebijakan yang dicatat.'));
+  var tabel = '<div class="card"><div class="tblwrap"><table class="tbl top" style="min-width:980px"><thead><tr><th>Kategori</th><th>Sistem, kebijakan, atau proses</th><th>1. Sosialisasi</th><th>2. Knowledge</th><th>3. Implementasi</th><th>4. Impact</th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="hint" style="margin-top:10px">Klik baris untuk melihat bukti dan indikator before dan after.</p></div>';
+  return judulHalaman('Dashboard Impact', pratinjau ? 'Pratinjau persis seperti yang dilihat atasan. Atasan hanya melihat, tidak bisa mengubah. Per ' + tgl(v.hari) + '.' : 'Posisi tiap sistem, kebijakan, dan proses di 4 fase per ' + tgl(v.hari) + '. Klik kotak untuk menyaring.') +
+    (items.length ? tiles + (daftar.length ? tabel : tabelKosong('Tidak ada data pada saringan ini', 'Klik "Total" untuk melihat semua.')) : tabelKosong('Belum ada data', 'Belum ada sistem, kebijakan, atau proses yang dicatat.'));
 }
 function modalDetailImpact(id) {
   var it = (S.da ? S.da.items : []).filter(function (x) { return x.id === id; })[0]; if (!it) return;
   var bl = function (j, v) { return v ? '<div class="t2"><b>' + j + ':</b> ' + esc(v) + '</div>' : ''; };
-  var isi = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + badgeKes(it.kesimpulan) + '<span class="badge">' + esc(it.kategori) + '</span><span class="hint">' + (it.tgl_sosialisasi ? 'Disosialisasikan ' + tgl(it.tgl_sosialisasi) : 'Belum disosialisasikan') + '</span></div>' +
+  var faseHtml = '<div class="card" style="margin-top:12px"><div class="card-h"><h3>' + labelPosisi(it) + '</h3></div>' + it.fase.map(function (f) {
+    return '<div class="task"><span class="badge bk">Fase ' + f.no + '</span><div class="grow"><b>' + f.nama + '</b><span class="t2">' + (f.no === 4 ? 'Berdasarkan indikator before dan after di bawah' : (f.ringkas ? esc(f.ringkas) : 'Belum ada bukti')) + '</span></div>' + badgeFase(f) + (/^https:\/\//i.test(f.link || '') ? '<a class="btn sm" href="' + esc(f.link) + '" target="_blank" rel="noopener noreferrer">Buka bukti</a>' : '') + '</div>';
+  }).join('') + '</div>';
+  var isi = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + badgeKes(it.kesimpulan) + '<span class="badge">' + esc(it.kategori) + '</span><span class="hint">' + (it.tgl_sosialisasi ? 'Disosialisasikan ' + tgl(it.tgl_sosialisasi) : 'Belum disosialisasikan') + '</span></div>' + faseHtml +
     (it.dampak.length ? it.dampak.map(function (x) {
       return '<div class="card" style="margin-top:12px;background:var(--panel2)"><div class="card-h"><h3>' + esc(x.ukuran || '(tanpa nama)') + '</h3>' + badgeDampak(x.status) + '</div>' +
         '<div class="grid2"><div><div class="hint">Before</div><div class="num" style="font-size:22px;font-weight:700">' + (x.before ? esc(x.before) : '-') + ' <small class="muted" style="font-size:13px">' + esc(x.satuan) + '</small></div></div>' +
@@ -875,7 +905,7 @@ document.addEventListener('click', function (ev) {
     buatTautan: function () { panggil('buatTautan').then(function () { toast('Tautan dibuat. Tautan lama (bila ada) sudah mati.'); return muat(true); }).catch(function (e) { toast(e.message, 'bad'); }); },
     cabutTautan: function () { panggil('cabutTautan').then(function () { toast('Tautan dicabut.'); return muat(true); }).catch(function (e) { toast(e.message, 'bad'); }); },
     salinTautan: function () { var v = nilaiId('tLink'); (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function () { toast('Tautan disalin.'); }).catch(function () { var i = $('#tLink'); if (i) { i.select(); } toast('Salin manual: tautan sudah terpilih, tekan Ctrl+C.', 'bad'); }); },
-    detailImpact: function () { modalDetailImpact(id); },
+    detailImpact: function () { if (ev.target.closest('a')) return; modalDetailImpact(id); },
     saringAtasan: function () { S.fa = el.getAttribute('data-v'); render(); },
     isiAwal: function () { el.disabled = true; tulis('isiAwalImprovement', {}).then(function (r) { toast(r.ditambah ? r.ditambah + ' improvement ditambahkan. Indikator dan durasi masih usulan, periksa dan sesuaikan.' : 'Semua improvement dari atasan sudah ada.'); S.f.imp = 'semua'; render(); }).catch(function () { el.disabled = false; }); },
     aturPinAtasan: function () { if (nilaiId('aPinBaru') === '') { toast('Isi PIN atasan.', 'bad'); return; } panggil('aturPinAtasan', { pin: nilaiId('aPinBaru') }).then(function () { toast('PIN atasan disimpan. Berikan PIN ini ke atasan.'); S.da = null; return muat(true); }).catch(function (e) { toast(e.message, 'bad'); }); },
